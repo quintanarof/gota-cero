@@ -1,0 +1,6 @@
+Options -Indexes
+
+# No permitir descargar archivos de configuración ni scripts SQL
+<FilesMatch "^\.|\.(sql|md|example)$">
+    Require all denied
+</FilesMatch>

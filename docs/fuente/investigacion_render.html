@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Investigación: Cómo publicar un proyecto web en Render</title>
+<link rel="stylesheet" href="estilo_doc.css">
+</head>
+<body>
+
+<section class="portada">
+    <div>
+        <div class="escuela">Centro de Bachillerato Tecnológico Industrial y de Servicios No. 166</div>
+        <div class="sub">Especialidad en Programación</div>
+    </div>
+    <div>
+        <svg class="gota" viewBox="0 0 24 24"><path fill="#a6192e" d="M12 2s-7 8-7 12.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>
+        <span class="tipo">INVESTIGACIÓN</span>
+        <h1>Cómo publicar un proyecto web<br>en Render</h1>
+        <div class="sub">Despliegue de aplicaciones PHP con GitHub, Docker y una base de datos en la nube</div>
+    </div>
+    <table>
+        <tr><td>Módulo</td><td>Implementa aplicaciones web</td></tr>
+        <tr><td>Proyecto</td><td>Gota Cero – Monitoreo del consumo de agua escolar</td></tr>
+        <tr><td>Alumno(a)</td><td>&nbsp;</td></tr>
+        <tr><td>Docente</td><td>&nbsp;</td></tr>
+        <tr><td>Grupo</td><td>5° &nbsp;&nbsp;&nbsp;</td></tr>
+        <tr><td>Fecha</td><td>Diciembre de 2026</td></tr>
+    </table>
+</section>
+
+<section class="salto">
+<h2>Índice</h2>
+<ol class="indice">
+    <li>Introducción</li>
+    <li>¿Qué es Render?</li>
+    <li>El plan gratuito y sus límites</li>
+    <li>Lenguajes compatibles: ¿por qué PHP necesita Docker?</li>
+    <li>Conceptos necesarios (Git, GitHub, Docker, variables de entorno)</li>
+    <li>¿Dónde va la base de datos?</li>
+    <li>Arquitectura de una aplicación publicada en Render</li>
+    <li>Procedimiento general paso a paso</li>
+    <li>Problemas comunes y cómo resolverlos</li>
+    <li>Ventajas y desventajas</li>
+    <li>Conclusión</li>
+    <li>Referencias</li>
+</ol>
+
+<h2>1. Introducción</h2>
+<p>Mientras se desarrolla una aplicación web se trabaja de forma <strong>local</strong>: el servidor (Apache), el
+lenguaje (PHP) y la base de datos (MySQL/MariaDB) se ejecutan en la propia computadora, normalmente con un paquete
+como XAMPP. La dirección para abrirla es <code>http://localhost</code>, que <strong>solo funciona en esa computadora</strong>.</p>
+<p>Para que cualquier persona pueda usar la aplicación desde su teléfono o su casa, hay que <strong>desplegarla</strong>
+(publicarla) en un servidor conectado a Internet que tenga una dirección pública. Esta investigación explica cómo
+hacerlo con <strong>Render</strong>, una plataforma de hospedaje en la nube con plan gratuito, junto con
+<strong>GitHub</strong> para guardar el código y una <strong>base de datos en la nube</strong>.</p>
+
+<h2>2. ¿Qué es Render?</h2>
+<p>Render es una <strong>plataforma como servicio</strong> (PaaS, <em>Platform as a Service</em>). En lugar de rentar y
+configurar un servidor completo, el desarrollador conecta un repositorio de GitHub y Render se encarga de:</p>
+<ul>
+    <li><strong>Construir</strong> la aplicación a partir del código (instalar dependencias o construir una imagen Docker).</li>
+    <li><strong>Ejecutarla</strong> en sus servidores y darle una dirección pública del tipo <code>https://nombre.onrender.com</code>.</li>
+    <li>Proporcionar <strong>HTTPS</strong> (certificado de seguridad) automáticamente.</li>
+    <li><strong>Volver a publicar</strong> la aplicación cada vez que se suben cambios a GitHub (<em>auto-deploy</em>).</li>
+    <li>Mostrar los <strong>registros (logs)</strong> de construcción y de ejecución para encontrar errores.</li>
+</ul>
+<p>Render ofrece varios tipos de servicio. Para una página o sistema web se usa un <strong>Web Service</strong>
+(servicio web), que es un programa que responde peticiones HTTP.</p>
+
+<h2>3. El plan gratuito y sus límites</h2>
+<p>Según la documentación oficial de Render (sección <em>Deploy for Free</em>), los servicios web gratuitos tienen estas características:</p>
+<table>
+    <tr><th>Característica</th><th>Plan gratuito (Free)</th></tr>
+    <tr><td>Recursos</td><td>0.1 CPU y 512 MB de RAM.</td></tr>
+    <tr><td>Horas de uso</td><td>750 horas de instancia por mes por espacio de trabajo (suficiente para un servicio encendido todo el mes).</td></tr>
+    <tr><td>Suspensión por inactividad</td><td>Si no recibe visitas durante <strong>15 minutos</strong>, el servicio se “duerme”. La siguiente visita lo despierta y tarda <strong>alrededor de un minuto</strong> en cargar.</td></tr>
+    <tr><td>Disco</td><td><strong>Efímero</strong>: los archivos que la aplicación guarde en el servidor se pierden al reiniciar, volver a publicar o dormirse. No se puede agregar disco persistente en el plan gratuito.</td></tr>
+    <tr><td>Reinicios</td><td>Render puede reiniciar un servicio gratuito en cualquier momento.</td></tr>
+    <tr><td>Otros</td><td>Una sola instancia, sin acceso a consola (<em>shell</em>), puertos de correo SMTP bloqueados.</td></tr>
+</table>
+<div class="nota"><strong>Consecuencia importante:</strong> como el disco es efímero, <strong>la base de datos no puede vivir dentro del
+servicio web</strong>, ni tampoco las fotos que suban los usuarios. Ambas deben guardarse en un servicio externo, como una
+base de datos en la nube.</div>
+
+<h2>4. Lenguajes compatibles: ¿por qué PHP necesita Docker?</h2>
+<p>Render tiene entornos “nativos” (listos para usarse) para <strong>Node.js, Python, Ruby, Go, Rust y Elixir</strong>.
+<strong>PHP no está en la lista.</strong> La propia documentación recomienda usar <strong>Docker</strong> para
+lenguajes que Render no soporta de forma nativa, y menciona a PHP como ejemplo.</p>
+<p>Con Docker, el desarrollador escribe un archivo llamado <code>Dockerfile</code> que describe exactamente qué necesita la
+aplicación (por ejemplo: “Linux con Apache y PHP 8.2, más la extensión para MySQL”). Render lee ese archivo,
+construye una <strong>imagen</strong> y la ejecuta como un <strong>contenedor</strong>.</p>
+</section>
+
+<section>
+<h2>5. Conceptos necesarios</h2>
+<h3>5.1 Git y GitHub</h3>
+<p><strong>Git</strong> es un sistema de control de versiones: guarda la historia de cambios del código en “commits”.
+<strong>GitHub</strong> es un sitio web que almacena repositorios de Git en la nube. Render se conecta a GitHub para
+obtener el código. Comandos básicos:</p>
+<pre><code>git init                      # crea el repositorio en la carpeta del proyecto
+git add .                     # prepara todos los archivos
+git commit -m "Primera versión"   # guarda un punto en la historia
+git remote add origin https://github.com/USUARIO/REPOSITORIO.git
+git push -u origin main       # sube el código a GitHub</code></pre>
+<p>El archivo <code>.gitignore</code> indica qué archivos <strong>no</strong> deben subirse, por ejemplo el archivo
+<code>.env</code> con contraseñas.</p>
+
+<h3>5.2 Docker, imagen y contenedor</h3>
+<ul>
+    <li><strong>Dockerfile:</strong> receta de texto con las instrucciones para preparar el entorno.</li>
+    <li><strong>Imagen:</strong> resultado de “cocinar” la receta; es un paquete con sistema, servidor, PHP y el código.</li>
+    <li><strong>Contenedor:</strong> la imagen en ejecución; es lo que atiende a los visitantes.</li>
+</ul>
+<p>Ejemplo de Dockerfile para una aplicación PHP con Apache:</p>
+<pre><code>FROM php:8.2-apache                       # imagen oficial con Apache + PHP 8.2
+RUN docker-php-ext-install pdo_mysql      # extensión para conectarse a MySQL
+ENV PORT=10000
+RUN sed -i 's/Listen 80/Listen ${PORT}/' /etc/apache2/ports.conf \
+ &amp;&amp; sed -i 's/&lt;VirtualHost \*:80&gt;/&lt;VirtualHost *:${PORT}&gt;/' /etc/apache2/sites-available/000-default.conf
+COPY . /var/www/html/                     # copia el código del proyecto
+EXPOSE 10000</code></pre>
+<p>Las líneas con <code>sed</code> cambian el puerto de Apache: en los ejemplos de Render los servicios web escuchan en
+el puerto <strong>10000</strong> y no en el 80 que usa XAMPP.</p>
+
+<h3>5.3 Variables de entorno</h3>
+<p>Los datos de conexión a la base de datos (servidor, usuario, contraseña) <strong>no deben escribirse dentro del
+código</strong>, porque el repositorio puede ser público. Se guardan como <strong>variables de entorno</strong>: en local
+dentro del archivo <code>.env</code> (ignorado por Git) y en Render en la sección <em>Environment</em> del servicio. El
+código las lee con <code>getenv('DB_HOST')</code>.</p>
+
+<h3>5.4 Blueprint (render.yaml)</h3>
+<p>Render permite describir el servicio en un archivo <code>render.yaml</code> dentro del repositorio (llamado
+<em>Blueprint</em>). Ahí se indica el nombre, el tipo (Docker), el plan, la región y las variables de entorno. Las
+variables secretas se marcan con <code>sync: false</code> para que Render las pida al crear el servicio en lugar de
+guardarlas en GitHub.</p>
+
+<h2>6. ¿Dónde va la base de datos?</h2>
+<p>Como el disco del plan gratuito se borra, la base de datos debe estar en un servicio aparte. Opciones comunes:</p>
+<table>
+    <tr><th>Servicio</th><th>Tipo</th><th>Comentario</th></tr>
+    <tr><td>Render Postgres</td><td>PostgreSQL</td><td>Está en la misma plataforma, pero es PostgreSQL: habría que adaptar las consultas escritas para MySQL. La base gratuita tiene fecha de vencimiento.</td></tr>
+    <tr><td>TiDB Cloud (Serverless)</td><td>Compatible con MySQL</td><td>Plan gratuito; funciona con el mismo código PHP/PDO de MySQL. Exige conexión cifrada (SSL/TLS).</td></tr>
+    <tr><td>Aiven, Railway, etc.</td><td>MySQL</td><td>Otras alternativas con planes gratuitos o de prueba.</td></tr>
+</table>
+<p>Para administrar la base en la nube se puede usar <strong>DBeaver</strong>: se crea una conexión MySQL con el host,
+puerto, usuario y contraseña del proveedor, activando SSL.</p>
+
+<h2>7. Arquitectura de una aplicación publicada en Render</h2>
+<div class="diagrama">
+    <div class="caja"><b>Usuario</b>Navegador / celular</div><span class="flecha">→</span>
+    <div class="caja"><b>Render</b>HTTPS + contenedor Docker (Apache + PHP)</div><span class="flecha">→</span>
+    <div class="caja"><b>BD en la nube</b>MySQL / TiDB (SSL)</div>
+</div>
+<div class="diagrama">
+    <div class="caja"><b>Desarrollador</b>XAMPP local</div><span class="flecha">→</span>
+    <div class="caja"><b>git push</b></div><span class="flecha">→</span>
+    <div class="caja"><b>GitHub</b>repositorio</div><span class="flecha">→</span>
+    <div class="caja"><b>Render</b>construye y publica automáticamente</div>
+</div>
+</section>
+
+<section class="salto">
+<h2>8. Procedimiento general paso a paso</h2>
+<h3>Paso 1. Preparar el proyecto</h3>
+<ul>
+    <li>Leer la configuración de la base de datos desde variables de entorno (no escribir contraseñas en el código).</li>
+    <li>Crear <code>.gitignore</code> con <code>.env</code>.</li>
+    <li>Agregar el <code>Dockerfile</code> en la raíz del proyecto y, opcionalmente, <code>.dockerignore</code> y <code>render.yaml</code>.</li>
+    <li>Verificar que la aplicación no guarde archivos importantes en el disco del servidor (por ejemplo, guardar fotos en la base de datos).</li>
+</ul>
+<h3>Paso 2. Crear la base de datos en la nube</h3>
+<ol>
+    <li>Crear una cuenta y un clúster en el proveedor (por ejemplo TiDB Cloud).</li>
+    <li>Obtener los datos de conexión: host, puerto, usuario y contraseña.</li>
+    <li>Conectarse con DBeaver (o un script) y ejecutar el script SQL de creación de tablas.</li>
+</ol>
+<h3>Paso 3. Subir el código a GitHub</h3>
+<ol>
+    <li>Crear un repositorio nuevo en github.com.</li>
+    <li>Desde la carpeta del proyecto: <code>git init</code>, <code>git add .</code>, <code>git commit</code>, <code>git remote add origin …</code>, <code>git push</code>.</li>
+    <li>Comprobar en GitHub que <code>.env</code> <strong>no</strong> se subió.</li>
+</ol>
+<h3>Paso 4. Crear el servicio en Render</h3>
+<ol>
+    <li>Entrar a <code>dashboard.render.com</code> e iniciar sesión (se puede usar la cuenta de GitHub).</li>
+    <li>Elegir <strong>New → Web Service</strong> (o <strong>New → Blueprint</strong> si se tiene <code>render.yaml</code>).</li>
+    <li>Autorizar a Render para leer el repositorio y seleccionarlo.</li>
+    <li>Configurar: nombre, región, rama <code>main</code>, lenguaje <strong>Docker</strong> y plan <strong>Free</strong>.</li>
+    <li>Agregar las variables de entorno (<code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>DB_USER</code>, <code>DB_PASS</code>, <code>DB_SSL</code>).</li>
+    <li>Presionar <strong>Create / Deploy</strong>.</li>
+</ol>
+<h3>Paso 5. Revisar el despliegue</h3>
+<ul>
+    <li>En la pestaña <strong>Logs</strong> se ve cómo Render construye la imagen y arranca Apache.</li>
+    <li>Cuando el estado cambia a <strong>Live</strong>, la aplicación está disponible en <code>https://nombre.onrender.com</code>.</li>
+    <li>Probar desde la computadora y desde el celular.</li>
+</ul>
+<h3>Paso 6. Actualizaciones</h3>
+<p>Cada <code>git push</code> a la rama <code>main</code> provoca un nuevo despliegue automático. Si algo falla, Render conserva
+la versión anterior funcionando y en el historial de <em>Deploys</em> se puede volver a una versión previa.</p>
+
+<h2>9. Problemas comunes y cómo resolverlos</h2>
+<table>
+    <tr><th>Problema</th><th>Causa probable</th><th>Solución</th></tr>
+    <tr><td>El despliegue se queda en “In progress” y falla por <em>timeout</em></td><td>Apache escucha en el puerto 80 y Render espera otro puerto.</td><td>Cambiar el puerto de Apache al de la variable <code>PORT</code> (10000).</td></tr>
+    <tr><td>“No se pudo conectar a la base de datos”</td><td>Variables de entorno mal escritas o sin SSL.</td><td>Revisar <em>Environment</em> en Render; activar SSL (<code>DB_SSL=true</code>).</td></tr>
+    <tr><td>La página tarda ~1 minuto en abrir</td><td>El servicio gratuito estaba dormido.</td><td>Es normal en el plan Free; las siguientes visitas son rápidas.</td></tr>
+    <tr><td>Las imágenes subidas desaparecen</td><td>Disco efímero.</td><td>Guardarlas en la base de datos o en un almacenamiento externo.</td></tr>
+    <tr><td>Error 403 o archivos .htaccess ignorados</td><td>Apache no permite <code>.htaccess</code> por defecto.</td><td>Configurar <code>AllowOverride All</code> en el Dockerfile.</td></tr>
+    <tr><td>Se subió el archivo .env a GitHub</td><td>Faltaba en <code>.gitignore</code>.</td><td>Quitarlo del repositorio y <strong>cambiar la contraseña</strong> de la base de datos.</td></tr>
+</table>
+
+<h2>10. Ventajas y desventajas</h2>
+<table>
+    <tr><th>Ventajas</th><th>Desventajas</th></tr>
+    <tr><td>
+        <ul>
+            <li>Plan gratuito suficiente para proyectos escolares.</li>
+            <li>HTTPS automático y dirección pública.</li>
+            <li>Despliegue automático desde GitHub.</li>
+            <li>No hay que administrar un servidor.</li>
+            <li>Con Docker se puede usar cualquier lenguaje, incluido PHP.</li>
+        </ul>
+    </td><td>
+        <ul>
+            <li>El servicio gratuito se duerme tras 15 minutos sin visitas.</li>
+            <li>Recursos limitados (0.1 CPU, 512 MB RAM).</li>
+            <li>Disco efímero: la base de datos debe estar en otro servicio.</li>
+            <li>PHP no es nativo; requiere conocer Docker.</li>
+            <li>Si la base de datos está lejos del servidor, cada consulta tarda más.</li>
+        </ul>
+    </td></tr>
+</table>
+
+<h2>11. Conclusión</h2>
+<p>Render permite publicar gratuitamente una aplicación web PHP para que sea accesible desde cualquier dispositivo.
+Al no tener soporte nativo para PHP, la forma recomendada es empaquetar la aplicación con un <strong>Dockerfile</strong>
+basado en la imagen oficial <code>php:apache</code>. Debido a que el disco del plan gratuito es temporal, la base de
+datos debe alojarse en un servicio externo compatible con MySQL, y los datos de conexión deben manejarse como
+<strong>variables de entorno</strong> para no exponer contraseñas en GitHub. El flujo completo queda así: desarrollo
+local con XAMPP → código en GitHub → construcción y publicación en Render → datos en la nube.</p>
+
+<h2>12. Referencias</h2>
+<ul>
+    <li>Render. <em>Deploy for Free</em>. https://render.com/docs/free</li>
+    <li>Render. <em>Docker on Render</em>. https://render.com/docs/docker</li>
+    <li>Render. <em>Blueprint Specification (render.yaml)</em>. https://render.com/docs/blueprint-spec</li>
+    <li>Docker Hub. <em>Imagen oficial de PHP</em>. https://hub.docker.com/_/php</li>
+    <li>GitHub Docs. <em>Adding locally hosted code to GitHub</em>. https://docs.github.com</li>
+    <li>PingCAP. <em>TiDB Cloud Serverless</em>. https://docs.pingcap.com/tidbcloud</li>
+</ul>
+</section>
+</body>
+</html>

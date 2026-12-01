@@ -1,0 +1,23 @@
+# Blueprint de Render: describe el servicio web de Gota Cero.
+# Los valores con "sync: false" (usuario y contraseña de la base de datos)
+# NO se guardan en GitHub: se capturan en el panel de Render.
+services:
+  - type: web
+    name: gota-cero
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /login.php
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: gotacero
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_SSL
+        value: "true"

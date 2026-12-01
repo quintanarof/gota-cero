@@ -1,0 +1,7 @@
+.git
+.env
+docs
+Dockerfile
+render.yaml
+*.md
+*.log
