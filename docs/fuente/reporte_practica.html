@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Reporte de práctica: Publicación de Gota Cero en Render</title>
+<link rel="stylesheet" href="estilo_doc.css">
+<style>
+    figure img.media { max-width: 72%; }
+    figure img.ancha { max-width: 100%; }
+    figure img.cel { max-width: 34%; }
+    .par { display: flex; gap: 12px; justify-content: center; align-items: flex-start; break-inside: avoid; }
+    .par figure { flex: 1; margin: .6em 0; }
+    .par figure img { max-width: 100%; }
+    .ok { color: #7a1022; font-weight: 700; }
+    .resultado { border: 2px solid #a6192e; border-radius: 8px; padding: 12px 16px; margin: 1em 0; text-align: center; break-inside: avoid; }
+    .resultado .url { font-size: 15pt; font-weight: 700; color: #a6192e; }
+</style>
+</head>
+<body>
+
+<section class="portada">
+    <div>
+        <div class="escuela">Centro de Bachillerato Tecnológico Industrial y de Servicios No. 166</div>
+        <div class="sub">Especialidad en Programación</div>
+    </div>
+    <div>
+        <svg class="gota" viewBox="0 0 24 24"><path fill="#a6192e" d="M12 2s-7 8-7 12.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>
+        <span class="tipo">REPORTE DE PRÁCTICA</span>
+        <h1>Publicación del sistema<br>“Gota Cero” en Render</h1>
+        <div class="sub">Despliegue de una aplicación web PHP con GitHub, Docker, Render y TiDB Cloud</div>
+    </div>
+    <table>
+        <tr><td>Módulo</td><td>Implementa aplicaciones web</td></tr>
+        <tr><td>Proyecto</td><td>Gota Cero – Sistema de Monitoreo y Reducción del Consumo de Agua Escolar</td></tr>
+        <tr><td>URL pública</td><td>https://gota-cero.onrender.com</td></tr>
+        <tr><td>Alumno(a)</td><td>&nbsp;</td></tr>
+        <tr><td>Docente</td><td>&nbsp;</td></tr>
+        <tr><td>Grupo</td><td>5° &nbsp;&nbsp;&nbsp;</td></tr>
+        <tr><td>Fecha</td><td>1 de diciembre de 2026</td></tr>
+    </table>
+</section>
+
+<section class="salto">
+<h2>1. Objetivo</h2>
+<p>Publicar en Internet el sistema web <strong>Gota Cero</strong>, desarrollado de forma local con XAMPP (PHP + MySQL) en el
+módulo <em>Construye aplicaciones web</em>, para que pueda usarse desde cualquier computadora o teléfono. Para ello se
+siguió el procedimiento descrito en la investigación previa: código en <strong>GitHub</strong>, servidor web en
+<strong>Render</strong> mediante <strong>Docker</strong> y base de datos en la nube en <strong>TiDB Cloud</strong>.</p>
+
+<h2>2. Material y herramientas</h2>
+<table>
+    <tr><th>Herramienta</th><th>Uso en la práctica</th></tr>
+    <tr><td>XAMPP (Apache, PHP 8.2, MariaDB)</td><td>Desarrollo y pruebas locales.</td></tr>
+    <tr><td>Git 2.56</td><td>Control de versiones y envío del código a GitHub.</td></tr>
+    <tr><td>GitHub (cuenta <code>quintanarof</code>)</td><td>Repositorio público <code>gota-cero</code>.</td></tr>
+    <tr><td>Render (plan Free)</td><td>Servidor web en la nube; construye y ejecuta el contenedor Docker.</td></tr>
+    <tr><td>Docker (imagen <code>php:8.2-apache</code>)</td><td>Entorno de ejecución de PHP en Render.</td></tr>
+    <tr><td>TiDB Cloud Serverless</td><td>Base de datos en la nube compatible con MySQL (conexión cifrada TLS).</td></tr>
+    <tr><td>DBeaver y phpMyAdmin</td><td>Consulta y administración de la base de datos en la nube.</td></tr>
+</table>
+
+<h2>3. Desarrollo</h2>
+
+<h3>3.1 Preparación del proyecto para la nube</h3>
+<p><strong>a) Configuración por variables de entorno.</strong> El archivo <code>config/db.php</code> ya no tiene datos fijos:
+lee <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>DB_USER</code>, <code>DB_PASS</code> y
+<code>DB_SSL</code> del entorno. En local los toma del archivo <code>.env</code>; en Render, del panel del servicio. Cuando
+<code>DB_SSL=true</code> se activa la conexión cifrada que exige TiDB:</p>
+<pre><code>if (strtolower((string) env('DB_SSL', 'false')) === 'true') {
+    $opciones[PDO::ATTR_PERSISTENT] = true;          // reutiliza la conexión (evita repetir el saludo TLS)
+    $opciones[PDO::MYSQL_ATTR_SSL_CA] = $ca;          // certificados de autoridades
+    $opciones[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+}
+$pdo = new PDO($dsn, env('DB_USER'), env('DB_PASS'), $opciones);</code></pre>
+
+<p><strong>b) Archivos que no deben publicarse.</strong> <code>.gitignore</code> excluye <code>.env</code> (contraseñas) y el
+<code>.htaccess</code> bloquea el acceso web a archivos <code>.sql</code>, <code>.md</code> y ocultos.</p>
+
+<p><strong>c) Dockerfile.</strong> Como Render no tiene PHP nativo, se creó este archivo en la raíz del proyecto:</p>
+<pre><code>FROM php:8.2-apache
+RUN docker-php-ext-install pdo_mysql
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+ENV PORT=10000
+RUN sed -i 's/Listen 80/Listen ${PORT}/' /etc/apache2/ports.conf \
+ &amp;&amp; sed -i 's/&lt;VirtualHost \*:80&gt;/&lt;VirtualHost *:${PORT}&gt;/' /etc/apache2/sites-available/000-default.conf \
+ &amp;&amp; sed -ri '/&lt;Directory \/var\/www\/&gt;/,/&lt;\/Directory&gt;/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
+COPY . /var/www/html/
+EXPOSE 10000</code></pre>
+<p>Puntos clave: se instala la extensión <code>pdo_mysql</code>, Apache escucha en el puerto 10000 y se habilita
+<code>AllowOverride All</code> para que funcione el <code>.htaccess</code>.</p>
+
+<p><strong>d) Blueprint <code>render.yaml</code>.</strong> Describe el servicio. Los datos secretos se marcan con
+<code>sync: false</code> para capturarlos en Render y no guardarlos en GitHub:</p>
+<pre><code>services:
+  - type: web
+    name: gota-cero
+    runtime: docker
+    plan: free
+    region: singapore          # la más cercana al servidor de TiDB (Tokio)
+    healthCheckPath: /login.php
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: gotacero
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_SSL
+        value: "true"</code></pre>
+
+<h3>3.2 Base de datos en la nube (TiDB Cloud)</h3>
+<p>En el clúster de TiDB Cloud ya existente se creó una base de datos nueva llamada <strong><code>gotacero</code></strong>
+(sin modificar la base <code>db_proyecto</code> de otro proyecto). Se ejecutaron los scripts
+<code>database/simcra.sql</code> (estructura) y <code>database/datos_ejemplo.sql</code> (datos de prueba). Resultado:</p>
+<pre><code>Conectado a TiDB: 8.0.11-TiDB-v8.5.3-serverless
+Cifrado: Ssl_cipher = TLS_AES_128_GCM_SHA256
+simcra.sql: 27 sentencias
+datos_ejemplo.sql: 10 sentencias
+usuarios        1        cisternas       2        tomas          3
+consumos      276        lecturas      184        fugas          5
+mantenimientos  3        configuracion   3</code></pre>
+<p>La base se puede consultar desde <strong>DBeaver</strong> (conexión MySQL al host de TiDB, puerto 4000, con SSL) y desde
+<strong>phpMyAdmin</strong>, al que se agregó un segundo servidor llamado “TiDB Cloud - Gota Cero (nube)” en
+<code>C:\xampp\phpMyAdmin\config.inc.php</code>.</p>
+
+<h3>3.3 Ajustes de rendimiento</h3>
+<p>Al probar la aplicación local contra TiDB, cada consulta tardaba unos 300 ms porque el servidor de la base está en
+Tokio, y abrir la conexión cifrada tardaba 1.4 s. Para reducir los tiempos se hizo lo siguiente:</p>
+<ul>
+    <li>Conexiones <strong>persistentes</strong>, con una comprobación de que la conexión siga activa.</li>
+    <li>Consultas preparadas <strong>emuladas</strong>, para hacer un solo viaje al servidor por consulta (siguen protegidas contra inyección SQL).</li>
+    <li>En el dashboard, el cálculo de consumo anormal pasó de 8 consultas a <strong>1</strong>; la gráfica diaria reutiliza esos mismos datos.</li>
+    <li>El servicio de Render se ubicó en <strong>Singapur</strong>, la región más cercana a Tokio.</li>
+</ul>
+</section>
+
+<section>
+<h3>3.4 Subir el código a GitHub</h3>
+<p>Se creó el repositorio público <code>quintanarof/gota-cero</code> desde github.com, sin README para evitar conflictos con
+el código local.</p>
+<figure><img class="media" src="capturas/01_github_nuevo_repo.jpg"><figcaption>Figura 1. Creación del repositorio “gota-cero” (público) en GitHub.</figcaption></figure>
+<p>Antes de subirlo se revisó que no hubiera contraseñas en los archivos: se quitó la contraseña inicial del usuario
+master que aparecía en el README y en un comentario del script SQL. Después se ejecutaron los comandos:</p>
+<pre><code>git init -b main
+git config user.name  "quintanarof"
+git config user.email "quintanarof@users.noreply.github.com"
+git add -A
+git commit -m "Gota Cero: sistema de monitoreo de agua (CBTIS 166) listo para Render"
+git remote add origin https://github.com/quintanarof/gota-cero.git
+git push -u origin main</code></pre>
+<p>Al hacer <code>git push</code>, Git pidió autenticarse. Como la ventana del <em>Git Credential Manager</em> no aparecía,
+se cambió a autenticación por <strong>código de dispositivo</strong>:</p>
+<pre><code>git config credential.gitHubAuthModes device
+git config credential.guiPrompt false
+git push -u origin main
+To complete authentication please visit https://github.com/login/device and enter the following code:
+XXXX-XXXX
+...
+Writing objects: 100% (39/39), 189.02 KiB | 8.59 MiB/s, done.
+To https://github.com/quintanarof/gota-cero.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.</code></pre>
+<p>El código se escribió en <code>github.com/login/device</code> y GitHub pidió una verificación adicional por correo
+(<em>sudo mode</em>). Después de autorizar, el código quedó publicado.</p>
+<figure><img class="media" src="capturas/02_github_repo.jpg"><figcaption>Figura 2. Repositorio publicado en GitHub con el código del proyecto.</figcaption></figure>
+</section>
+
+<section class="salto">
+<h3>3.5 Crear el servicio en Render</h3>
+<p>En <code>dashboard.render.com</code> se eligió <strong>New → Blueprint</strong> y se conectó el repositorio
+<code>gota-cero</code>.</p>
+<div class="par">
+    <figure><img src="capturas/03_render_conectar_repo.jpg"><figcaption>Figura 3. Selección del repositorio en Render.</figcaption></figure>
+    <figure><img src="capturas/04_render_blueprint.jpg"><figcaption>Figura 4. Render detecta el Blueprint (render.yaml).</figcaption></figure>
+</div>
+<p>Render leyó el <code>render.yaml</code> y pidió las tres variables marcadas como secretas. Se capturaron
+<code>DB_HOST</code>, <code>DB_USER</code> y <code>DB_PASS</code> (la contraseña la escribió el propio alumno) y se presionó
+<strong>Deploy Blueprint</strong>.</p>
+<div class="par">
+    <figure><img src="capturas/05_render_variables.jpg"><figcaption>Figura 5. Variables de entorno secretas (ocultas por Render).</figcaption></figure>
+    <figure><img src="capturas/06_render_sync.jpg"><figcaption>Figura 6. Render sincroniza el Blueprint con el commit cd496bb.</figcaption></figure>
+</div>
+<p>Render construyó la imagen Docker y en poco más de un minuto el servicio quedó en estado <strong>Live</strong>, con la
+dirección pública <strong>https://gota-cero.onrender.com</strong>.</p>
+<div class="par">
+    <figure><img src="capturas/07_render_building.jpg"><figcaption>Figura 7. Construcción en curso (Building).</figcaption></figure>
+    <figure><img src="capturas/08_render_live.jpg"><figcaption>Figura 8. Servicio publicado (Live) con su URL.</figcaption></figure>
+</div>
+<p>Eventos registrados por Render:</p>
+<pre><code>12:39 PM  First deploy started for cd496bb
+12:40 PM  Deploy live for cd496bb</code></pre>
+</section>
+
+<section class="salto">
+<h3>3.6 Pruebas del sistema en línea</h3>
+<p>Se abrió la URL pública, se inició sesión y se recorrieron todas las secciones. También se comprobó que los archivos
+privados no se pueden descargar.</p>
+<table>
+    <tr><th>Prueba</th><th>Resultado esperado</th><th>Resultado obtenido</th></tr>
+    <tr><td>Abrir https://gota-cero.onrender.com</td><td>Muestra el inicio de sesión</td><td class="ok">200 OK · 0.8 s</td></tr>
+    <tr><td>Iniciar sesión con la cuenta master</td><td>Redirige al dashboard</td><td class="ok">302 → index.php</td></tr>
+    <tr><td>Dashboard (Inicio)</td><td>Carga indicadores y gráficas</td><td class="ok">200 OK · 1.8 s</td></tr>
+    <tr><td>Consumo, Niveles, Fugas, Mantenimiento</td><td>Cargan sin errores</td><td class="ok">200 OK · 1.0–1.6 s</td></tr>
+    <tr><td>Cisternas y tomas, Reportes, Usuarios</td><td>Cargan sin errores</td><td class="ok">200 OK · 1.0–1.6 s</td></tr>
+    <tr><td>Registro público desde otro dispositivo</td><td>La cuenta se guarda en la BD de la nube</td><td class="ok">Correcto (visible en DBeaver, base gotacero)</td></tr>
+    <tr><td>Registrar un nivel de cisterna en línea</td><td>Lo ven todos los usuarios</td><td class="ok">Correcto</td></tr>
+    <tr><td>Descargar <code>/.env</code></td><td>Acceso denegado</td><td class="ok">403 Forbidden</td></tr>
+    <tr><td>Descargar <code>/database/simcra.sql</code></td><td>Acceso denegado</td><td class="ok">403 Forbidden</td></tr>
+    <tr><td>Descargar <code>/.htaccess</code></td><td>Acceso denegado</td><td class="ok">403 Forbidden</td></tr>
+</table>
+<div class="par">
+    <figure><img src="capturas/09_app_login.jpg"><figcaption>Figura 9. Inicio de sesión de Gota Cero en la URL pública.</figcaption></figure>
+    <figure><img src="capturas/10_app_dashboard.jpg"><figcaption>Figura 10. Dashboard en línea con los niveles de las cisternas.</figcaption></figure>
+</div>
+<div class="par">
+    <figure><img src="capturas/11_app_graficas.jpg"><figcaption>Figura 11. Gráficas de consumo diario y por toma.</figcaption></figure>
+    <figure><img src="capturas/12_app_niveles.jpg"><figcaption>Figura 12. Niveles: lecturas registradas desde la versión en línea (12:57 y 12:58).</figcaption></figure>
+</div>
+<div class="par">
+    <figure><img src="capturas/13_app_consumo.jpg"><figcaption>Figura 13. Registro de consumo por toma de agua.</figcaption></figure>
+    <figure><img src="capturas/14_app_fugas.jpg"><figcaption>Figura 14. Reporte y seguimiento de fugas.</figcaption></figure>
+</div>
+<div class="par">
+    <figure><img src="capturas/15_app_reportes.jpg"><figcaption>Figura 15. Reporte mensual: noviembre vs. octubre.</figcaption></figure>
+    <figure><img src="capturas/16_app_cisternas.jpg"><figcaption>Figura 16. Administración de cisternas y tomas.</figcaption></figure>
+</div>
+<div class="par">
+    <figure><img src="capturas/17_app_usuarios.jpg"><figcaption>Figura 17. Gestión de usuarios (solo la cuenta master).</figcaption></figure>
+    <figure><img src="capturas/18_app_celular.jpg"><figcaption>Figura 18. Vista en pantalla angosta (celular).</figcaption></figure>
+</div>
+<figure><img class="cel" src="capturas/19_app_celular_menu.jpg"><figcaption>Figura 19. Menú desplegable en la vista de celular.</figcaption></figure>
+</section>
+
+<section class="salto">
+<h2>4. Problemas encontrados y soluciones</h2>
+<table>
+    <tr><th>Problema</th><th>Causa</th><th>Solución</th></tr>
+    <tr><td>Las páginas tardaban varios segundos al probar contra TiDB desde la computadora.</td><td>El servidor de la base está en Tokio (~300 ms por consulta) y cada página hacía muchas consultas.</td><td>Conexión persistente, consultas emuladas, menos consultas en el dashboard y región Singapur en Render. En línea, las páginas cargan en 1–2 s.</td></tr>
+    <tr><td><code>git push</code> se quedaba esperando sin mostrar ventana.</td><td>La ventana del Git Credential Manager no aparecía.</td><td>Autenticación con código de dispositivo (<code>credential.gitHubAuthModes device</code>).</td></tr>
+    <tr><td>El primer código de dispositivo dejó de funcionar.</td><td>Los códigos expiran en pocos minutos.</td><td>Se volvió a ejecutar <code>git push</code> para generar uno nuevo.</td></tr>
+    <tr><td>La contraseña inicial del master aparecía en el README y en el SQL.</td><td>Documentación escrita cuando el proyecto era solo local.</td><td>Se eliminó antes del primer commit; se recomienda cambiar la contraseña desde “Mi cuenta”.</td></tr>
+    <tr><td>Un amigo se registró pero “no aparecía en la base”.</td><td>Se estaba revisando la base local (XAMPP) o la base de otro proyecto (<code>db_proyecto</code>).</td><td>Se consultó la base correcta, <code>gotacero</code>, en DBeaver y se agregó el servidor de TiDB a phpMyAdmin.</td></tr>
+    <tr><td>Un cambio de nivel no lo veía otra persona.</td><td>Se registró en <code>localhost</code>, que es una copia independiente.</td><td>Registrar los datos en la URL pública; la versión local queda solo para desarrollo.</td></tr>
+</table>
+
+<h2>5. Resultados</h2>
+<div class="resultado">
+    <div>Aplicación publicada y funcionando:</div>
+    <div class="url">https://gota-cero.onrender.com</div>
+    <div>Repositorio: https://github.com/quintanarof/gota-cero</div>
+</div>
+<ul>
+    <li>La aplicación funciona desde computadora y teléfono con HTTPS.</li>
+    <li>Los datos se guardan en TiDB Cloud y se comparten entre todos los usuarios.</li>
+    <li>Las contraseñas de la base de datos no están en GitHub; solo existen en Render y en el <code>.env</code> local.</li>
+    <li>Cada <code>git push</code> a la rama <code>main</code> vuelve a publicar la aplicación automáticamente.</li>
+    <li>Limitación del plan gratuito: después de 15 minutos sin visitas el servicio se suspende y la siguiente visita tarda
+        alrededor de un minuto en responder.</li>
+</ul>
+
+<h2>6. Conclusiones</h2>
+<p>Se logró publicar el sistema <strong>Gota Cero</strong> en Internet siguiendo el procedimiento investigado. La parte más
+importante fue separar la configuración del código con <strong>variables de entorno</strong>: así el mismo programa
+funciona en XAMPP y en Render sin cambios, y las contraseñas no quedan expuestas en un repositorio público. Docker
+permitió usar PHP en una plataforma que no lo soporta de forma nativa, y una base de datos en la nube resolvió el problema
+del disco temporal del plan gratuito.</p>
+<p>También se comprobó que la <strong>distancia entre el servidor web y la base de datos</strong> afecta mucho la
+velocidad, por lo que conviene ubicarlos en regiones cercanas y reducir el número de consultas por página. Por último, se
+entendió la diferencia entre el entorno <strong>local</strong> (desarrollo) y el de <strong>producción</strong> (en línea): cada
+uno tiene su propia base de datos, y los usuarios reales solo ven lo que se registra en producción.</p>
+</section>
+</body>
+</html>
