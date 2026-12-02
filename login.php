@@ -51,9 +51,14 @@ require __DIR__ . '/includes/header.php';
         <div class="gota-grande"><?= gota_svg() ?></div>
         <h1>Gota Cero</h1>
         <p>Sistema de Monitoreo y Reducción del Consumo de Agua Escolar<br><small>CBTIS 166</small></p>
+        <div class="acceso-puntos">
+            <span>Niveles de cisternas</span><span>Consumo por toma</span><span>Reporte de fugas</span><span>Reportes mensuales</span>
+        </div>
     </div>
+    <div class="acceso-form-lado">
     <form method="post" class="card acceso-form" autocomplete="on">
-        <h2>Iniciar sesión</h2>
+        <h2>Bienvenido(a)</h2>
+        <p class="sub">Inicia sesión para continuar.</p>
         <?php if (isset($_GET['inactivo'])): ?>
             <div class="aviso aviso-error">Tu cuenta fue desactivada.</div>
         <?php endif; ?>
@@ -70,5 +75,6 @@ require __DIR__ . '/includes/header.php';
         <button class="btn btn-bloque">Entrar</button>
         <p class="centro">¿No tienes cuenta? <a href="registro.php">Regístrate como usuario</a></p>
     </form>
+    </div>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

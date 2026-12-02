@@ -110,22 +110,32 @@ $recomendaciones = [
     'Revisa que los depósitos de los sanitarios no se queden corriendo.',
 ];
 
-$titulo = 'Dashboard';
+$titulo = 'Inicio';
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="encabezado">
+<?php
+$hora = (int) date('G');
+$saludo = $hora < 12 ? 'Buenos días' : ($hora < 19 ? 'Buenas tardes' : 'Buenas noches');
+?>
+<section class="hero">
     <div>
-        <h1>Cuadro de mando</h1>
-        <p class="tenue">Hola, <?= e(usuario()['nombre']) ?>. Información al <?= fecha_mx(date('Y-m-d H:i'), true) ?>.</p>
+        <div class="hero-saludo"><?= $saludo ?></div>
+        <h1><?= e(explode(' ', usuario()['nombre'])[0]) ?>, cuidemos cada gota</h1>
+        <p>Resumen del agua del plantel al <?= fecha_mx(date('Y-m-d H:i'), true) ?>.</p>
+        <div class="acciones">
+            <a class="btn btn-blanco" href="fugas.php#reportar"><?= icono('fugas') ?> Reportar fuga</a>
+            <?php if (es_admin()): ?>
+                <a class="btn btn-contorno" href="consumo.php"><?= icono('mas') ?> Consumo</a>
+                <a class="btn btn-contorno" href="lecturas.php"><?= icono('mas') ?> Nivel</a>
+            <?php endif; ?>
+        </div>
     </div>
-    <div class="acciones">
-        <a class="btn" href="fugas.php#reportar">Reportar fuga</a>
-        <?php if (es_admin()): ?>
-            <a class="btn btn-secundario" href="consumo.php">+ Consumo</a>
-            <a class="btn btn-secundario" href="lecturas.php">+ Nivel</a>
-        <?php endif; ?>
+    <div class="hero-dato">
+        <span>Consumo de hoy</span>
+        <strong><?= litros($consumoHoy) ?></strong>
+        <small><?= $ultimoDia && $ultimoDia !== date('Y-m-d') ? 'Último registro: ' . fecha_mx($ultimoDia) : 'Registros de hoy' ?></small>
     </div>
-</div>
+</section>
 
 <?php if ($alertas): ?>
 <section class="alertas">
@@ -136,27 +146,32 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <section class="kpis">
-    <div class="kpi"><span>Consumo de hoy</span><strong><?= litros($consumoHoy) ?></strong>
-        <small><?= $ultimoDia && $ultimoDia !== date('Y-m-d') ? 'Último registro: ' . fecha_mx($ultimoDia) : 'Registros de hoy' ?></small></div>
-    <div class="kpi"><span>Consumo del mes</span><strong><?= litros($consumoMes) ?></strong>
+    <div class="kpi"><div class="kpi-ico"><?= icono('tendencia') ?></div><span>Consumo del mes</span><strong><?= litros($consumoMes) ?></strong>
         <small><?php if ($variacion !== null): ?><span class="<?= $variacion <= 0 ? 'texto-ok' : 'texto-mal' ?>"><?= $variacion <= 0 ? '▼' : '▲' ?> <?= number_format(abs($variacion), 1) ?>%</span> vs. mismo periodo del mes pasado<?php else: ?>Sin datos del mes pasado<?php endif; ?></small></div>
-    <div class="kpi"><span>Litros por alumno / día</span><strong><?= number_format($porAlumno, 1) ?> L</strong>
+    <div class="kpi"><div class="kpi-ico"><?= icono('alumno') ?></div><span>Litros por alumno / día</span><strong><?= number_format($porAlumno, 1) ?> L</strong>
         <small>Promedio 30 días · <?= number_format($alumnos) ?> alumnos</small></div>
-    <div class="kpi"><span>Fugas sin atender</span><strong><?= $fugasAbiertas ?></strong>
+    <div class="kpi"><div class="kpi-ico"><?= icono('fugas') ?></div><span>Fugas sin atender</span><strong><?= $fugasAbiertas ?></strong>
         <small>Atención promedio: <?= $horasAtencion !== null ? round($horasAtencion) . ' h' : '—' ?></small></div>
+    <div class="kpi"><div class="kpi-ico"><?= icono('cisternas') ?></div><span>Agua almacenada</span>
+        <?php $totalNivel = array_sum(array_map(fn($c) => (int) $c['nivel'], $cisternas));
+              $totalCap = array_sum(array_map(fn($c) => (int) $c['capacidad_litros'], $cisternas)); ?>
+        <strong><?= litros($totalNivel) ?></strong>
+        <small><?= $totalCap ? round($totalNivel / $totalCap * 100) . '% de la capacidad total' : 'Sin cisternas' ?></small></div>
 </section>
 
 <section class="rejilla-cisternas">
     <?php foreach ($cisternas as $c):
         $pct = $c['nivel'] !== null ? min(100, $c['nivel'] / $c['capacidad_litros'] * 100) : 0;
-        $clase = $pct < $umbral ? 'bajo' : ($pct < 50 ? 'medio' : 'alto'); ?>
+        $clase = $pct < $umbral ? 'bajo' : ($pct < 50 ? 'medio' : 'alto');
+        $textoEstado = ['bajo' => 'Nivel bajo', 'medio' => 'Nivel medio', 'alto' => 'Nivel adecuado'][$clase]; ?>
         <div class="card cisterna">
-            <div class="tanque"><div class="agua agua-<?= $clase ?>" style="height: <?= round($pct) ?>%"></div><span><b><?= round($pct) ?>%</b></span></div>
+            <div class="anillo <?= $clase ?>" style="--pct: <?= round($pct) ?>"><b><?= round($pct) ?>%<small>NIVEL</small></b></div>
             <div>
                 <h3><?= e($c['nombre']) ?></h3>
                 <p class="tenue"><?= e($c['ubicacion']) ?></p>
                 <p><strong><?= $c['nivel'] !== null ? litros($c['nivel']) : 'Sin lecturas' ?></strong> de <?= litros($c['capacidad_litros']) ?></p>
-                <small class="tenue">Última lectura: <?= fecha_mx($c['fecha_nivel'], true) ?></small>
+                <small class="tenue">Última lectura: <?= fecha_mx($c['fecha_nivel'], true) ?></small><br>
+                <span class="estado-cisterna"><?= $textoEstado ?></span>
             </div>
         </div>
     <?php endforeach; ?>
@@ -186,7 +201,7 @@ require __DIR__ . '/includes/header.php';
             </tbody>
         </table>
         <?php else: ?><p class="tenue">No hay fugas pendientes.</p><?php endif; ?>
-        <a href="fugas.php">Ver todas las fugas →</a>
+        <a class="ver-mas" href="fugas.php">Ver todas las fugas →</a>
     </div>
 </section>
 
@@ -205,6 +220,9 @@ const diaria = <?= json_encode($serieDiaria) ?>;
 const mensual = <?= json_encode($serieMensual) ?>;
 const porToma = <?= json_encode($porToma) ?>;
 const ROJO = '#a6192e', ROJO_CLARO = '#d9485f', GRIS = '#5c0f1b';
+Chart.defaults.font.family = 'Poppins, system-ui, sans-serif';
+Chart.defaults.color = '#8a6b71';
+Chart.defaults.scale.grid.color = '#f3e6e9';
 new Chart(document.getElementById('gDiaria'), {
     type: 'bar',
     data: {

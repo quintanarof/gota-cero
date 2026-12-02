@@ -55,10 +55,15 @@ require __DIR__ . '/includes/header.php';
     <div class="acceso-marca">
         <div class="gota-grande"><?= gota_svg() ?></div>
         <h1>Gota Cero</h1>
-        <p>Crea tu cuenta para consultar el consumo de agua de la escuela y reportar fugas.</p>
+        <p>Crea tu cuenta para consultar el consumo de agua de la escuela y reportar fugas.<br><small>CBTIS 166</small></p>
+        <div class="acceso-puntos">
+            <span>Consulta el nivel de las cisternas</span><span>Reporta fugas desde tu celular</span>
+        </div>
     </div>
+    <div class="acceso-form-lado">
     <form method="post" class="card acceso-form">
         <h2>Crear cuenta</h2>
+        <p class="sub">Solo te toma un minuto.</p>
         <?php foreach ($errores as $err): ?>
             <div class="aviso aviso-error"><?= e($err) ?></div>
         <?php endforeach; ?>
@@ -78,5 +83,6 @@ require __DIR__ . '/includes/header.php';
         <button class="btn btn-bloque">Registrarme</button>
         <p class="centro">¿Ya tienes cuenta? <a href="login.php">Inicia sesión</a></p>
     </form>
+    </div>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
