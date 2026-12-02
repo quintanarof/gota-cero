@@ -163,7 +163,7 @@ function post(string $campo): string
 /** Ícono de gota roja (SVG) usado como logotipo de Gota Cero. */
 function gota_svg(): string
 {
-    return '<svg class="gota-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2s-7 8-7 12.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>';
+    return '<svg class="gota-svg" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2s-7 8-7 12.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>';
 }
 
 /** Íconos de línea (SVG) para el menú y las tarjetas. */
@@ -186,7 +186,7 @@ function icono(string $nombre): string
         'tendencia'     => '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
         'mas'           => '<path d="M12 5v14"/><path d="M5 12h14"/>',
     ];
-    return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    return '<svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         . ($trazos[$nombre] ?? '') . '</svg>';
 }
 
