@@ -29,15 +29,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($accion === 'toma') {
         $medidor = post('numero_medidor');
+        $cisToma = (int) post('id_cisterna') ?: null;
         if ($nombre === '' || $ubicacion === '') {
             flash('error', 'Nombre y ubicación de la toma son obligatorios.');
         } elseif ($id) {
-            $db->prepare('UPDATE tomas SET nombre = ?, ubicacion = ?, numero_medidor = ?, estado = ? WHERE id_toma = ?')
-                ->execute([$nombre, $ubicacion, $medidor ?: null, $estado, $id]);
+            $db->prepare('UPDATE tomas SET nombre = ?, ubicacion = ?, numero_medidor = ?, id_cisterna = ?, estado = ? WHERE id_toma = ?')
+                ->execute([$nombre, $ubicacion, $medidor ?: null, $cisToma, $estado, $id]);
             flash('ok', 'Toma actualizada.');
         } else {
-            $db->prepare('INSERT INTO tomas (nombre, ubicacion, numero_medidor, estado) VALUES (?, ?, ?, ?)')
-                ->execute([$nombre, $ubicacion, $medidor ?: null, $estado]);
+            $db->prepare('INSERT INTO tomas (nombre, ubicacion, numero_medidor, id_cisterna, estado) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$nombre, $ubicacion, $medidor ?: null, $cisToma, $estado]);
             flash('ok', 'Toma registrada.');
         }
     }
@@ -73,7 +74,8 @@ if (isset($_GET['toma'])) {
     $editToma = $st->fetch() ?: null;
 }
 $cisternas = $db->query('SELECT * FROM cisternas ORDER BY estado, nombre')->fetchAll();
-$tomas = $db->query('SELECT * FROM tomas ORDER BY estado, nombre')->fetchAll();
+$tomas = $db->query('SELECT t.*, c.nombre cisterna FROM tomas t LEFT JOIN cisternas c ON c.id_cisterna = t.id_cisterna
+                     ORDER BY t.estado, t.nombre')->fetchAll();
 
 /** Opciones del select de estado. */
 function opciones_estado(?array $fila): string
@@ -131,6 +133,15 @@ require __DIR__ . '/includes/header.php';
         <label>Nombre <input name="nombre" maxlength="80" value="<?= e($editToma['nombre'] ?? '') ?>" required></label>
         <label>Ubicación <input name="ubicacion" maxlength="150" value="<?= e($editToma['ubicacion'] ?? '') ?>" required></label>
         <label>Número de medidor (opcional) <input name="numero_medidor" maxlength="40" value="<?= e($editToma['numero_medidor'] ?? '') ?>"></label>
+        <label>Descuenta de la cisterna
+            <select name="id_cisterna">
+                <option value="">— Elegir al registrar —</option>
+                <?php foreach ($cisternas as $c): ?>
+                    <option value="<?= $c['id_cisterna'] ?>" <?= (int) ($editToma['id_cisterna'] ?? 0) === (int) $c['id_cisterna'] ? 'selected' : '' ?>><?= e($c['nombre']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <small>Al registrar un consumo de esta toma, se propone esta cisterna para restarle los litros.</small>
+        </label>
         <label>Estado <select name="estado"><?= opciones_estado($editToma) ?></select></label>
         <button class="btn btn-bloque">Guardar toma</button>
         <?php if ($editToma): ?><a href="cisternas.php" class="centro bloque">Cancelar</a><?php endif; ?>
@@ -139,13 +150,14 @@ require __DIR__ . '/includes/header.php';
         <h2>Tomas de agua</h2>
         <div class="tabla-scroll">
         <table class="tabla">
-            <thead><tr><th>Nombre</th><th>Ubicación</th><th>Medidor</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Nombre</th><th>Ubicación</th><th>Medidor</th><th>Descuenta de</th><th>Estado</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($tomas as $t): ?>
                 <tr>
                     <td><?= e($t['nombre']) ?></td>
                     <td><?= e($t['ubicacion']) ?></td>
                     <td><?= e($t['numero_medidor'] ?? '—') ?></td>
+                    <td><?= e($t['cisterna'] ?? '—') ?></td>
                     <td><span class="etiqueta <?= $t['estado'] === 'activa' ? 'e-atendida' : 'e-pendiente' ?>"><?= ucfirst($t['estado']) ?></span></td>
                     <td><a href="?toma=<?= $t['id_toma'] ?>#form-toma">Editar</a></td>
                 </tr>

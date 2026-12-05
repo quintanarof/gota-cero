@@ -7,8 +7,10 @@ $db = db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
     if (post('accion') === 'eliminar') {
-        $db->prepare('DELETE FROM lecturas WHERE id_lectura = ?')->execute([(int) post('id')]);
-        flash('ok', 'Lectura eliminada.');
+        // Las lecturas automáticas se quitan borrando su consumo, no desde aquí
+        $st = $db->prepare('DELETE FROM lecturas WHERE id_lectura = ? AND id_consumo IS NULL');
+        $st->execute([(int) post('id')]);
+        flash('ok', $st->rowCount() ? 'Lectura eliminada.' : 'Esa lectura la generó un consumo: para quitarla, elimina el consumo.');
         redirigir('lecturas.php');
     }
 
@@ -87,12 +89,17 @@ require __DIR__ . '/includes/header.php';
                     <td><?= e($r['cisterna']) ?></td>
                     <td class="num"><?= litros($r['nivel_litros']) ?></td>
                     <td><div class="barra"><div style="width:<?= round($pct) ?>%" class="<?= $pct < config('nivel_alerta', 25) ? 'bajo' : '' ?>"></div></div><?= round($pct) ?>%</td>
-                    <td><?= e($r['usuario'] ?? '—') ?></td>
+                    <td><?= e($r['usuario'] ?? '—') ?>
+                        <?php if ($r['id_consumo']): ?><br><span class="etiqueta p-media" title="<?= e($r['observaciones']) ?>">Por consumo #<?= (int) $r['id_consumo'] ?></span><?php endif; ?></td>
                     <td>
+                        <?php if ($r['id_consumo']): ?>
+                            <a class="btn-icono" href="consumo.php" title="Se elimina desde Consumo (borrando el consumo #<?= (int) $r['id_consumo'] ?>)">↗</a>
+                        <?php else: ?>
                         <form method="post"><?= csrf_campo() ?>
                             <input type="hidden" name="accion" value="eliminar"><input type="hidden" name="id" value="<?= $r['id_lectura'] ?>">
                             <button class="btn-icono" data-confirmar="¿Eliminar esta lectura?" title="Eliminar">✕</button>
                         </form>
+                        <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>

@@ -16,8 +16,8 @@ DROP TABLE IF EXISTS pipas;
 
 DROP TABLE IF EXISTS mantenimientos;
 DROP TABLE IF EXISTS fugas;
-DROP TABLE IF EXISTS consumos;
 DROP TABLE IF EXISTS lecturas;
+DROP TABLE IF EXISTS consumos;
 DROP TABLE IF EXISTS tomas;
 DROP TABLE IF EXISTS cisternas;
 DROP TABLE IF EXISTS configuracion;
@@ -54,8 +54,10 @@ CREATE TABLE tomas (
   nombre         VARCHAR(80) NOT NULL,
   ubicacion      VARCHAR(150) NOT NULL,
   numero_medidor VARCHAR(40) NULL,
+  id_cisterna    INT NULL,                       -- cisterna que se usa por omisión con esta toma
   estado         ENUM('activa','inactiva') NOT NULL DEFAULT 'activa',
-  creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_toma_cist FOREIGN KEY (id_cisterna) REFERENCES cisternas(id_cisterna) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Lecturas del nivel de agua de cada cisterna
@@ -66,15 +68,18 @@ CREATE TABLE lecturas (
   nivel_litros  INT NOT NULL CHECK (nivel_litros >= 0),
   observaciones VARCHAR(255) NULL,
   id_usuario    INT NULL,
+  id_consumo    INT NULL,                        -- si la generó un consumo automáticamente
   CONSTRAINT fk_lect_cist FOREIGN KEY (id_cisterna) REFERENCES cisternas(id_cisterna) ON DELETE CASCADE,
   CONSTRAINT fk_lect_usr  FOREIGN KEY (id_usuario)  REFERENCES usuarios(id_usuario)   ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Consumo de agua por toma (lectura de medidor inicial/final -> litros consumidos)
+-- Consumo de agua por toma (lectura de medidor inicial/final -> litros consumidos).
+-- Los litros se descuentan del nivel de la cisterna indicada (id_cisterna).
 CREATE TABLE consumos (
   id_consumo      INT AUTO_INCREMENT PRIMARY KEY,
   fecha           DATE NOT NULL,
   id_toma         INT NULL,
+  id_cisterna     INT NULL,
   lectura_inicial DECIMAL(12,2) NOT NULL,
   lectura_final   DECIMAL(12,2) NOT NULL,
   litros          DECIMAL(12,2) NOT NULL,
@@ -83,8 +88,12 @@ CREATE TABLE consumos (
   id_usuario      INT NULL,
   creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_cons_toma FOREIGN KEY (id_toma)    REFERENCES tomas(id_toma)       ON DELETE SET NULL,
+  CONSTRAINT fk_cons_cist FOREIGN KEY (id_cisterna) REFERENCES cisternas(id_cisterna) ON DELETE SET NULL,
   CONSTRAINT fk_cons_usr  FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Una lectura automática se borra junto con el consumo que la generó
+ALTER TABLE lecturas ADD CONSTRAINT fk_lect_cons FOREIGN KEY (id_consumo) REFERENCES consumos(id_consumo) ON DELETE CASCADE;
 
 -- Reportes de fugas (la foto se guarda en la BD para que no se pierda en la nube)
 CREATE TABLE fugas (
@@ -141,10 +150,10 @@ INSERT INTO cisternas (nombre, ubicacion, capacidad_litros) VALUES
 ('Cisterna 1', 'Por definir', 40000),
 ('Cisterna 2', 'Por definir', 20000);
 
-INSERT INTO tomas (nombre, ubicacion) VALUES
-('Toma 1', 'Por definir'),
-('Toma 2', 'Por definir'),
-('Toma 3', 'Por definir');
+INSERT INTO tomas (nombre, ubicacion, id_cisterna) VALUES
+('Toma 1', 'Por definir', 1),
+('Toma 2', 'Por definir', 2),
+('Toma 3', 'Por definir', 1);
 
 INSERT INTO configuracion (clave, valor, descripcion) VALUES
 ('alumnos', '1200', 'Número de alumnos del plantel'),
