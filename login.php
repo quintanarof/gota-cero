@@ -11,7 +11,7 @@ $correo = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
     $correo = mb_strtolower(post('correo'));
-    $contrasena = $_POST['contrasena'] ?? '';
+    $contrasena = post_crudo('contrasena');
 
     // Freno simple contra ataques de fuerza bruta
     $intentos = $_SESSION['intentos'] ?? ['n' => 0, 't' => time()];

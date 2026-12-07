@@ -68,7 +68,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($nivelAntes !== false) {
                 $nivelDespues = (int) max(0, round($nivelAntes - $litrosCalc));
-                $nombreToma = $db->query('SELECT nombre FROM tomas WHERE id_toma = ' . (int) $toma)->fetchColumn() ?: 'toma';
+                $st = $db->prepare('SELECT nombre FROM tomas WHERE id_toma = ?');
+                $st->execute([$toma]);
+                $nombreToma = $st->fetchColumn() ?: 'toma';
                 $db->prepare('INSERT INTO lecturas (id_cisterna, fecha, nivel_litros, observaciones, id_usuario, id_consumo)
                               VALUES (?, ?, ?, ?, ?, ?)')
                     ->execute([$idCisterna, date('Y-m-d H:i:s'), $nivelDespues,

@@ -95,18 +95,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Filtro por estado
-$filtro = $_GET['estado'] ?? 'abiertas';
-$where = match ($filtro) {
-    'pendiente', 'en_proceso', 'atendida' => 'WHERE f.estado = ' . $db->quote($filtro),
-    'todas' => '',
-    default => "WHERE f.estado <> 'atendida'",
-};
-$fugas = $db->query("SELECT f.id_fuga, f.ubicacion, f.tipo, f.descripcion, f.prioridad, f.estado, f.fecha_reporte,
-                            f.fecha_atencion, (f.foto IS NOT NULL) tiene_foto, u.nombre usuario
-                     FROM fugas f LEFT JOIN usuarios u ON u.id_usuario = f.id_usuario
-                     $where
-                     ORDER BY (f.estado = 'atendida'), FIELD(f.prioridad,'alta','media','baja'), f.fecha_reporte DESC
-                     LIMIT 100")->fetchAll();
+// Solo se aceptan valores de una lista fija; el valor viaja como parámetro (consulta preparada)
+$filtro = get('estado', 'abiertas');
+$parametros = [];
+if (in_array($filtro, ['pendiente', 'en_proceso', 'atendida'], true)) {
+    $where = 'WHERE f.estado = ?';
+    $parametros[] = $filtro;
+} elseif ($filtro === 'todas') {
+    $where = '';
+} else {
+    $filtro = 'abiertas';
+    $where = "WHERE f.estado <> 'atendida'";
+}
+$st = $db->prepare("SELECT f.id_fuga, f.ubicacion, f.tipo, f.descripcion, f.prioridad, f.estado, f.fecha_reporte,
+                           f.fecha_atencion, (f.foto IS NOT NULL) tiene_foto, u.nombre usuario
+                    FROM fugas f LEFT JOIN usuarios u ON u.id_usuario = f.id_usuario
+                    $where
+                    ORDER BY (f.estado = 'atendida'), FIELD(f.prioridad,'alta','media','baja'), f.fecha_reporte DESC
+                    LIMIT 100");
+$st->execute($parametros);
+$fugas = $st->fetchAll();
 
 // Zonas con más fugas (HU-18)
 $zonas = $db->query('SELECT ubicacion, COUNT(*) n FROM fugas GROUP BY ubicacion ORDER BY n DESC LIMIT 5')->fetchAll();

@@ -11,8 +11,8 @@ function valida_mes(?string $m, string $defecto): string
     return ($m && preg_match('/^\d{4}-\d{2}$/', $m)) ? $m : $defecto;
 }
 
-$mes = valida_mes($_GET['mes'] ?? null, date('Y-m'));
-$comparar = valida_mes($_GET['comparar'] ?? null, date('Y-m', strtotime($mes . '-01 -1 month')));
+$mes = valida_mes(get('mes'), date('Y-m'));
+$comparar = valida_mes(get('comparar'), date('Y-m', strtotime($mes . '-01 -1 month')));
 $alumnos = max(1, (int) config('alumnos', 1200));
 
 /** Calcula los indicadores de un mes. */

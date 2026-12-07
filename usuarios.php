@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accion === 'crear') {
         $nombre = post('nombre');
         $correo = mb_strtolower(post('correo'));
-        $pass = $_POST['contrasena'] ?? '';
+        $pass = post_crudo('contrasena');
         $rol = post('rol') === 'usuario' ? 'usuario' : 'admin'; // nunca se crea otro master
         $st = $db->prepare('SELECT 1 FROM usuarios WHERE correo = ?');
         $st->execute([$correo]);
@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirigir('usuarios.php');
 }
 
-$filtro = $_GET['rol'] ?? '';
+$filtro = get('rol');
 $sql = 'SELECT u.*, c.nombre creador FROM usuarios u LEFT JOIN usuarios c ON c.id_usuario = u.creado_por';
 $params = [];
 if (isset(ROLES[$filtro])) {

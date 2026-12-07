@@ -5,8 +5,8 @@ requiere_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
-    $actual = $_POST['actual'] ?? '';
-    $nueva = $_POST['nueva'] ?? '';
+    $actual = post_crudo('actual');
+    $nueva = post_crudo('nueva');
     $st = db()->prepare('SELECT contrasena FROM usuarios WHERE id_usuario = ?');
     $st->execute([usuario()['id']]);
     $hash = $st->fetchColumn();
@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('error', 'La contraseña actual no es correcta.');
     } elseif (strlen($nueva) < 8 || !preg_match('/[A-Za-z]/', $nueva) || !preg_match('/\d/', $nueva)) {
         flash('error', 'La nueva contraseña debe tener al menos 8 caracteres, con letras y números.');
-    } elseif ($nueva !== ($_POST['confirmar'] ?? '')) {
+    } elseif ($nueva !== post_crudo('confirmar')) {
         flash('error', 'Las contraseñas nuevas no coinciden.');
     } else {
         db()->prepare('UPDATE usuarios SET contrasena = ? WHERE id_usuario = ?')

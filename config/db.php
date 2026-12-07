@@ -58,9 +58,14 @@ function db(): PDO
     $opciones = [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        // Las consultas preparadas se arman en PHP (siguen protegidas contra inyección SQL)
-        // y así cada consulta hace un solo viaje al servidor, lo cual importa con una BD en la nube.
+        // PROTECCIÓN CONTRA INYECCIÓN SQL:
+        // 1) Todas las consultas con datos del usuario usan prepare() + execute([...]) con "?".
+        //    PDO escapa cada valor según el juego de caracteres (charset=utf8mb4 en el DSN),
+        //    así que un texto como  ' OR '1'='1  se guarda/compara como texto, nunca como SQL.
+        //    Se usa la preparación emulada para hacer un solo viaje al servidor en la nube.
         PDO::ATTR_EMULATE_PREPARES   => true,
+        // 2) Prohíbe ejecutar varias sentencias en una sola llamada (bloquea "; DROP TABLE ...").
+        PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
     ];
 
     // Las bases de datos en la nube (TiDB Cloud, Aiven...) exigen conexión cifrada.

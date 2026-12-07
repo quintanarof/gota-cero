@@ -13,8 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
     $datos['nombre'] = post('nombre');
     $datos['correo'] = mb_strtolower(post('correo'));
-    $c1 = $_POST['contrasena'] ?? '';
-    $c2 = $_POST['confirmar'] ?? '';
+    $c1 = post_crudo('contrasena');
+    $c2 = post_crudo('confirmar');
 
     if (mb_strlen($datos['nombre']) < 3) {
         $errores[] = 'Escribe tu nombre completo.';

@@ -16,8 +16,25 @@ session_set_cookie_params([
     'secure'   => $esHttps,
     'samesite' => 'Lax',
 ]);
+ini_set('session.use_strict_mode', '1');      // no acepta identificadores de sesión inventados
+ini_set('session.use_only_cookies', '1');
 session_name('GOTACERO');
 session_start();
+
+// ---------- Encabezados de seguridad (contra clickjacking, XSS y robo de información) ----------
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('Permissions-Policy: geolocation=(), microphone=()');
+header("Content-Security-Policy: default-src 'self'; "
+    . "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
+    . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    . "font-src 'self' https://fonts.gstatic.com; "
+    . "img-src 'self' data: blob:; connect-src 'self'; "
+    . "frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+if ($esHttps) {
+    header('Strict-Transport-Security: max-age=31536000');
+}
 
 // ---------- Roles ----------
 const ROLES = [
@@ -93,7 +110,7 @@ function csrf_campo(): string
 
 function verificar_csrf(): void
 {
-    if (!hash_equals(csrf_token(), $_POST['csrf'] ?? '')) {
+    if (!hash_equals(csrf_token(), post_crudo('csrf'))) {
         http_response_code(400);
         exit('Solicitud no válida (token CSRF). Recarga la página e inténtalo de nuevo.');
     }
@@ -154,10 +171,27 @@ function strftime_es(string $periodo): string
     return $meses[(int) $m - 1] . ' ' . $a;
 }
 
+/**
+ * Lee un campo POST sin modificarlo (para contraseñas).
+ * Si alguien manda un arreglo u otro tipo raro en lugar de texto, se trata como vacío.
+ */
+function post_crudo(string $campo): string
+{
+    $v = $_POST[$campo] ?? '';
+    return is_scalar($v) ? (string) $v : '';
+}
+
+/** Lee un campo GET como texto (vacío si no es texto). */
+function get(string $campo, string $defecto = ''): string
+{
+    $v = $_GET[$campo] ?? $defecto;
+    return is_scalar($v) ? (string) $v : $defecto;
+}
+
 /** Lee un campo POST como texto recortado. */
 function post(string $campo): string
 {
-    return trim((string) ($_POST[$campo] ?? ''));
+    return trim(post_crudo($campo));
 }
 
 /** Ícono de gota roja (SVG) usado como logotipo de Gota Cero. */
