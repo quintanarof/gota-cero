@@ -67,16 +67,48 @@ function requiere_login(): void
         header('Location: login.php');
         exit;
     }
-    // Si el master desactivó la cuenta mientras estaba conectada, se cierra la sesión.
-    $st = db()->prepare('SELECT estado, rol FROM usuarios WHERE id_usuario = ?');
+    // En cada página se vuelve a revisar la cuenta en la base de datos:
+    //  - si el master la desactivó, se cierra la sesión;
+    //  - si la contraseña cambió (en otro dispositivo), esta sesión ya no vale;
+    //  - el rol siempre se toma de la BD, nunca de lo que diga el navegador.
+    $st = db()->prepare('SELECT estado, rol, contrasena, debe_cambiar FROM usuarios WHERE id_usuario = ?');
     $st->execute([usuario()['id']]);
     $fila = $st->fetch();
     if (!$fila || $fila['estado'] !== 'activo') {
-        session_destroy();
+        cerrar_sesion();
         header('Location: login.php?inactivo=1');
         exit;
     }
+    if (!hash_equals(huella_contrasena($fila['contrasena']), (string) (usuario()['huella'] ?? ''))) {
+        cerrar_sesion();
+        header('Location: login.php?expirada=1');
+        exit;
+    }
     $_SESSION['usuario']['rol'] = $fila['rol'];
+
+    // Contraseña inicial o temporal: hay que cambiarla antes de usar el sistema
+    if ((int) $fila['debe_cambiar'] === 1 && !in_array(basename($_SERVER['SCRIPT_NAME']), ['perfil.php', 'logout.php'], true)) {
+        flash('aviso', 'Por seguridad, primero cambia tu contraseña inicial o temporal.');
+        header('Location: perfil.php');
+        exit;
+    }
+}
+
+/** Huella corta de la contraseña guardada: si la contraseña cambia, las sesiones viejas dejan de servir. */
+function huella_contrasena(string $hash): string
+{
+    return hash('sha256', $hash);
+}
+
+/** Cierra la sesión por completo (datos y cookie). */
+function cerrar_sesion(): void
+{
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $p = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+    }
+    session_destroy();
 }
 
 /** Obliga a tener alguno de los roles indicados. */

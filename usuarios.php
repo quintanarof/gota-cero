@@ -27,9 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($st->fetch()) {
             flash('error', 'Ya existe una cuenta con ese correo.');
         } else {
-            $db->prepare('INSERT INTO usuarios (nombre, correo, contrasena, rol, creado_por) VALUES (?, ?, ?, ?, ?)')
+            // La contraseña inicial es temporal: la persona debe cambiarla al entrar por primera vez
+            $db->prepare('INSERT INTO usuarios (nombre, correo, contrasena, rol, creado_por, debe_cambiar) VALUES (?, ?, ?, ?, ?, 1)')
                 ->execute([$nombre, $correo, password_hash($pass, PASSWORD_DEFAULT), $rol, usuario()['id']]);
-            flash('ok', ROLES[$rol] . " registrado: $correo");
+            flash('ok', ROLES[$rol] . " registrado: $correo (deberá cambiar su contraseña al entrar).");
         }
         redirigir('usuarios.php');
     }
@@ -53,10 +54,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $db->prepare('UPDATE usuarios SET estado = ? WHERE id_usuario = ?')->execute([$nuevo, $id]);
         flash('ok', "Cuenta de {$obj['nombre']} " . ($nuevo === 'activo' ? 'activada' : 'desactivada') . '.');
     } elseif ($accion === 'reset') {
-        $temporal = 'Agua' . random_int(1000, 9999) . chr(random_int(97, 122)) . chr(random_int(97, 122));
-        $db->prepare('UPDATE usuarios SET contrasena = ? WHERE id_usuario = ?')
+        // Temporal aleatoria y difícil de adivinar; además desbloquea la cuenta
+        $temporal = 'Agua' . bin2hex(random_bytes(4)) . random_int(10, 99);
+        $db->prepare('UPDATE usuarios SET contrasena = ?, debe_cambiar = 1, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id_usuario = ?')
             ->execute([password_hash($temporal, PASSWORD_DEFAULT), $id]);
-        flash('ok', "Contraseña temporal de {$obj['nombre']}: $temporal  (pídele que la cambie en \"Mi cuenta\").");
+        flash('ok', "Contraseña temporal de {$obj['nombre']}: $temporal  (deberá cambiarla al entrar).");
     }
     redirigir('usuarios.php');
 }

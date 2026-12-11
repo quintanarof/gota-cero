@@ -17,10 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('error', 'La nueva contraseña debe tener al menos 8 caracteres, con letras y números.');
     } elseif ($nueva !== post_crudo('confirmar')) {
         flash('error', 'Las contraseñas nuevas no coinciden.');
+    } elseif (password_verify($nueva, $hash)) {
+        flash('error', 'La nueva contraseña debe ser diferente a la actual.');
     } else {
-        db()->prepare('UPDATE usuarios SET contrasena = ? WHERE id_usuario = ?')
-            ->execute([password_hash($nueva, PASSWORD_DEFAULT), usuario()['id']]);
-        flash('ok', 'Contraseña actualizada.');
+        $nuevoHash = password_hash($nueva, PASSWORD_DEFAULT);
+        db()->prepare('UPDATE usuarios SET contrasena = ?, debe_cambiar = 0 WHERE id_usuario = ?')
+            ->execute([$nuevoHash, usuario()['id']]);
+        // Esta sesión sigue activa; cualquier otra sesión abierta con la contraseña vieja se cierra sola.
+        session_regenerate_id(true);
+        $_SESSION['usuario']['huella'] = huella_contrasena($nuevoHash);
+        flash('ok', 'Contraseña actualizada. Las sesiones abiertas en otros dispositivos se cerraron.');
     }
     redirigir('perfil.php');
 }

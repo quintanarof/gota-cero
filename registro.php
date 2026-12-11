@@ -37,12 +37,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!$errores) {
         // El rol se fija en el servidor: desde aquí nunca se puede crear un administrador.
+        $hash = password_hash($c1, PASSWORD_DEFAULT);
         $st = db()->prepare("INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, 'usuario')");
-        $st->execute([$datos['nombre'], $datos['correo'], password_hash($c1, PASSWORD_DEFAULT)]);
+        $st->execute([$datos['nombre'], $datos['correo'], $hash]);
         $id = (int) db()->lastInsertId();
 
         session_regenerate_id(true);
-        $_SESSION['usuario'] = ['id' => $id, 'nombre' => $datos['nombre'], 'correo' => $datos['correo'], 'rol' => 'usuario'];
+        $_SESSION['usuario'] = ['id' => $id, 'nombre' => $datos['nombre'], 'correo' => $datos['correo'],
+                                'rol' => 'usuario', 'huella' => huella_contrasena($hash)];
         flash('ok', '¡Cuenta creada! Bienvenido(a) a Gota Cero.');
         redirigir('index.php');
     }

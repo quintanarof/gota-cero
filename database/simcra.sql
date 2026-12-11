@@ -34,6 +34,9 @@ CREATE TABLE usuarios (
   contrasena  VARCHAR(255) NOT NULL,           -- hash (password_hash), nunca texto plano
   rol         ENUM('master','admin','usuario') NOT NULL DEFAULT 'usuario',
   estado      ENUM('activo','inactivo') NOT NULL DEFAULT 'activo',
+  debe_cambiar      TINYINT(1) NOT NULL DEFAULT 0,  -- obliga a cambiar la contraseña inicial
+  intentos_fallidos INT NOT NULL DEFAULT 0,
+  bloqueado_hasta   DATETIME NULL,                -- bloqueo de 15 min tras 5 intentos fallidos
   creado_por  INT NULL,
   creado_en   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -141,9 +144,9 @@ CREATE INDEX idx_fugas_estado   ON fugas(estado);
 -- ---------------------------------------------------------------
 
 -- Cuenta MASTER (la contraseña inicial se entrega por separado; cámbiala en "Mi cuenta")
-INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES
+INSERT INTO usuarios (nombre, correo, contrasena, rol, debe_cambiar) VALUES
 ('Administrador Master', 'master@simcra.mx',
- '$2y$10$b4qqfcylBhWAGx1UhDNTKOB2dybaR.z4M3JJXJp6DSKYC4MIa2NWC', 'master');
+ '$2y$10$b4qqfcylBhWAGx1UhDNTKOB2dybaR.z4M3JJXJp6DSKYC4MIa2NWC', 'master', 1);
 
 -- Las 2 cisternas y 3 tomas de la escuela (edita nombres, ubicación y capacidad reales en la página "Cisternas y tomas")
 INSERT INTO cisternas (nombre, ubicacion, capacidad_litros) VALUES
