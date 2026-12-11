@@ -45,6 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!in_array($periodo, ['diario', 'semanal', 'mensual'], true)) {
         $errores[] = 'Periodo no válido.';
+    } else {
+        // Evita errores de dedo (ej. 7,400,000 en lugar de 740,000) que arruinan indicadores y gráficas
+        $maximo = ['diario' => 200000, 'semanal' => 1000000, 'mensual' => 4000000][$periodo];
+        if ($fin - $ini > $maximo) {
+            $errores[] = 'El consumo calculado (' . litros($fin - $ini) . ') es demasiado grande para un periodo '
+                . $periodo . ' (máximo ' . litros($maximo) . '). Revisa las lecturas del medidor.';
+        }
     }
 
     if ($errores) {
